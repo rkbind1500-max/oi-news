@@ -1,0 +1,45 @@
+name: News Watch
+
+on:
+  schedule:
+    # Market ghanton me (8:30-4:30 IST, Somvar-Shukravar) har 5 minute
+    - cron: "*/5 3-10 * * 1-5"
+    # Baaki samay har 15 minute
+    - cron: "*/15 0-2,11-23 * * 1-5"
+    - cron: "*/15 * * * 0,6"
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "check (feeds jaanch) / test (Telegram test) / run (asli kaam)"
+        default: "check"
+
+concurrency:
+  group: news-watch
+  cancel-in-progress: false
+
+jobs:
+  news:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Library install
+        run: pip install requests
+
+      - name: Purani khabrein yaad rakhne ke liye cache
+        uses: actions/cache@v4
+        with:
+          path: seen.json
+          key: news-seen-${{ github.run_id }}
+          restore-keys: news-seen-
+
+      - name: News bot
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: python -u news_bot.py --${{ github.event.inputs.mode || 'run' }}
